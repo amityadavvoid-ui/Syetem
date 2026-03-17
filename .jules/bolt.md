@@ -1,0 +1,3 @@
+## 2024-05-24 - Centralized rAF vs Individual rAF Loops
+**Learning:** Animating multiple elements with individual `requestAnimationFrame` loops per DOM node causes high garbage collection overhead and potential frame drops. In vanilla JS contexts (like this application), the standard `spawnParticle` approach of creating individual closures for `requestAnimationFrame(update)` creates memory pressure when iterating rapidly.
+**Action:** Always centralize animations in a single `rAF` loop that iterates over a shared state array (e.g., `updateParticlesLoop`). Elements should be tracked via plain object records (`{ element, startTime, duration, maxOpacity }`) inside the `activeParticles` array instead of passing references directly to closures.
