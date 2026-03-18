@@ -1,0 +1,3 @@
+## 2024-05-24 - [Refactor Particle Animation Loop to Single rAF]
+**Learning:** Animating multiple elements with individual `requestAnimationFrame` loops per DOM node causes high garbage collection overhead and potential frame drops in Vanilla JS.
+**Action:** Always centralize animations in a single `rAF` loop that iterates over a shared state array instead of spinning up an individual loop for each DOM element.
