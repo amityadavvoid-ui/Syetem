@@ -1,0 +1,3 @@
+## 2025-04-04 - Centralized Particle Animation Loop
+**Learning:** Animating multiple elements with individual `requestAnimationFrame` loops per DOM node causes high garbage collection overhead and potential frame drops.
+**Action:** Always centralize animations in a single `rAF` loop that iterates over a shared state array (like `activeParticles`). Ensure the loop automatically stops when the array is empty to save CPU cycles. Clear tracked loop IDs upon re-initialization to prevent duplicates.
