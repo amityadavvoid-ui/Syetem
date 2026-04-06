@@ -1,0 +1,3 @@
+## 2026-04-06 - Centralized Animation Loop
+**Learning:** Animating multiple elements with individual `requestAnimationFrame` loops per DOM node causes high garbage collection overhead and potential frame drops in this vanilla JS environment. The previous implementation spawned a new loop for every particle created.
+**Action:** Always centralize animations in a single `requestAnimationFrame` loop that iterates over a shared state array. Ensure proper cleanup of existing frames and intervals when re-initializing to prevent duplicated execution.
