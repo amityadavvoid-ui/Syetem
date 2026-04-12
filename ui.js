@@ -33,7 +33,50 @@ function getNumericTier() {
 ================================ */
 
 const PARTICLE_CAP = 25;
-let activeParticles = [];
+let activeParticles = []; // Array of { element, startTime, duration, maxOpacity }
+let particleIntervalId = null;
+let particleLoopId = null;
+
+function updateParticlesLoop() {
+  if (activeParticles.length === 0) {
+    particleLoopId = null;
+    return; // Stop loop when no particles are active
+  }
+
+  const now = Date.now();
+
+  // Filter out and remove dead particles
+  activeParticles = activeParticles.filter(p => {
+    const elapsed = now - p.startTime;
+    const progress = elapsed / p.duration;
+
+    if (progress >= 1) {
+      if (p.element.parentNode) p.element.parentNode.removeChild(p.element);
+      return false;
+    }
+
+    // Opacity Logic: Fade in -> Sustain -> Fade out
+    let currentOpacity = 0;
+    if (progress < 0.1) { // Fast fade in (10%)
+      currentOpacity = (progress / 0.1) * p.maxOpacity;
+    } else if (progress < 0.9) { // Long sustain (80%)
+      currentOpacity = p.maxOpacity;
+    } else { // Fade out (10%)
+      currentOpacity = p.maxOpacity * (1 - (progress - 0.9) / 0.1);
+    }
+
+    // Movement Logic: Rise across ENTIRE screen (100vh + buffer)
+    // Start at -10vh, move up by 120vh to clear top
+    const moveY = -1 * (progress * 120);
+
+    p.element.style.opacity = currentOpacity;
+    p.element.style.transform = `translateY(${moveY}vh)`;
+
+    return true;
+  });
+
+  particleLoopId = requestAnimationFrame(updateParticlesLoop);
+}
 
 function spawnParticle() {
   if (activeParticles.length >= PARTICLE_CAP) return;
@@ -75,51 +118,32 @@ function spawnParticle() {
   particle.style.transform = 'translateY(0)';
 
   container.appendChild(particle);
-  activeParticles.push(particle);
 
-  // Lifecycle Animation Loop
-  let startTime = Date.now();
+  // Push state object instead of DOM element
+  activeParticles.push({
+    element: particle,
+    startTime: Date.now(),
+    duration: duration,
+    maxOpacity: maxOpacity
+  });
 
-  function update() {
-    const now = Date.now();
-    const elapsed = now - startTime;
-    const progress = elapsed / duration;
-
-    if (progress >= 1) {
-      // End of life
-      if (particle.parentNode) particle.parentNode.removeChild(particle);
-      activeParticles = activeParticles.filter(p => p !== particle);
-      return;
-    }
-
-    // Opacity Logic: Fade in -> Sustain -> Fade out
-    let currentOpacity = 0;
-    if (progress < 0.1) { // Fast fade in (10%)
-      currentOpacity = (progress / 0.1) * maxOpacity;
-    } else if (progress < 0.9) { // Long sustain (80%)
-      currentOpacity = maxOpacity;
-    } else { // Fade out (10%)
-      currentOpacity = maxOpacity * (1 - (progress - 0.9) / 0.1);
-    }
-
-    // Movement Logic: Rise across ENTIRE screen (100vh + buffer)
-    // Start at -10vh, move up by 120vh to clear top
-    const moveY = -1 * (progress * 120);
-
-    particle.style.opacity = currentOpacity;
-    particle.style.transform = `translateY(${moveY}vh)`;
-
-    requestAnimationFrame(update);
+  // Start the centralized loop if it isn't running
+  if (!particleLoopId) {
+    particleLoopId = requestAnimationFrame(updateParticlesLoop);
   }
-
-  requestAnimationFrame(update);
 }
 
 function initParticleSystem() {
   const container = document.getElementById('bgParticles');
   if (container) container.innerHTML = '';
 
-  setInterval(() => {
+  // Clear any existing intervals/loops to prevent duplicates on re-initialization
+  if (particleIntervalId) clearInterval(particleIntervalId);
+  if (particleLoopId) cancelAnimationFrame(particleLoopId);
+  activeParticles = [];
+  particleLoopId = null;
+
+  particleIntervalId = setInterval(() => {
     const tier = getNumericTier();
     // Spawn chance
     let spawnChance = 0.3;
