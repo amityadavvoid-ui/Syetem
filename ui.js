@@ -34,6 +34,55 @@ function getNumericTier() {
 
 const PARTICLE_CAP = 25;
 let activeParticles = [];
+let particleLoopId = null;
+let particleIntervalId = null;
+
+// Bolt Optimization: Centralized requestAnimationFrame loop for particles
+// Iterating over a shared state array avoids high garbage collection overhead
+// and frame drops caused by attaching individual rAF loops to every particle.
+function updateParticlesLoop() {
+  if (activeParticles.length === 0) {
+    particleLoopId = null;
+    return;
+  }
+
+  const now = Date.now();
+  const remainingParticles = [];
+
+  for (let i = 0; i < activeParticles.length; i++) {
+    const p = activeParticles[i];
+    const elapsed = now - p.startTime;
+    const progress = elapsed / p.duration;
+
+    if (progress >= 1) {
+      // End of life
+      if (p.element.parentNode) p.element.parentNode.removeChild(p.element);
+      continue;
+    }
+
+    // Opacity Logic: Fade in -> Sustain -> Fade out
+    let currentOpacity = 0;
+    if (progress < 0.1) { // Fast fade in (10%)
+      currentOpacity = (progress / 0.1) * p.maxOpacity;
+    } else if (progress < 0.9) { // Long sustain (80%)
+      currentOpacity = p.maxOpacity;
+    } else { // Fade out (10%)
+      currentOpacity = p.maxOpacity * (1 - (progress - 0.9) / 0.1);
+    }
+
+    // Movement Logic: Rise across ENTIRE screen (100vh + buffer)
+    // Start at -10vh, move up by 120vh to clear top
+    const moveY = -1 * (progress * 120);
+
+    p.element.style.opacity = currentOpacity;
+    p.element.style.transform = `translateY(${moveY}vh)`;
+
+    remainingParticles.push(p);
+  }
+
+  activeParticles = remainingParticles;
+  particleLoopId = requestAnimationFrame(updateParticlesLoop);
+}
 
 function spawnParticle() {
   if (activeParticles.length >= PARTICLE_CAP) return;
@@ -75,53 +124,37 @@ function spawnParticle() {
   particle.style.transform = 'translateY(0)';
 
   container.appendChild(particle);
-  activeParticles.push(particle);
 
-  // Lifecycle Animation Loop
-  let startTime = Date.now();
+  activeParticles.push({
+    element: particle,
+    startTime: Date.now(),
+    duration: duration,
+    maxOpacity: maxOpacity
+  });
 
-  function update() {
-    const now = Date.now();
-    const elapsed = now - startTime;
-    const progress = elapsed / duration;
-
-    if (progress >= 1) {
-      // End of life
-      if (particle.parentNode) particle.parentNode.removeChild(particle);
-      activeParticles = activeParticles.filter(p => p !== particle);
-      return;
-    }
-
-    // Opacity Logic: Fade in -> Sustain -> Fade out
-    let currentOpacity = 0;
-    if (progress < 0.1) { // Fast fade in (10%)
-      currentOpacity = (progress / 0.1) * maxOpacity;
-    } else if (progress < 0.9) { // Long sustain (80%)
-      currentOpacity = maxOpacity;
-    } else { // Fade out (10%)
-      currentOpacity = maxOpacity * (1 - (progress - 0.9) / 0.1);
-    }
-
-    // Movement Logic: Rise across ENTIRE screen (100vh + buffer)
-    // Start at -10vh, move up by 120vh to clear top
-    const moveY = -1 * (progress * 120);
-
-    particle.style.opacity = currentOpacity;
-    particle.style.transform = `translateY(${moveY}vh)`;
-
-    requestAnimationFrame(update);
+  if (!particleLoopId) {
+    particleLoopId = requestAnimationFrame(updateParticlesLoop);
   }
-
-  requestAnimationFrame(update);
 }
 
 function initParticleSystem() {
   const container = document.getElementById('bgParticles');
   if (container) container.innerHTML = '';
 
-  setInterval(() => {
+  if (particleIntervalId) clearInterval(particleIntervalId);
+  if (particleLoopId) {
+    cancelAnimationFrame(particleLoopId);
+    particleLoopId = null;
+  }
+
+  // Clear any existing active particles in DOM and state
+  activeParticles.forEach(p => {
+    if (p.element.parentNode) p.element.parentNode.removeChild(p.element);
+  });
+  activeParticles = [];
+
+  particleIntervalId = setInterval(() => {
     const tier = getNumericTier();
-    // Spawn chance
     let spawnChance = 0.3;
     if (tier === 3) spawnChance = 0.5;
     if (tier === 2) spawnChance = 0.4;
