@@ -33,7 +33,53 @@ function getNumericTier() {
 ================================ */
 
 const PARTICLE_CAP = 25;
-let activeParticles = [];
+let activeParticles = []; // Array of { element, startTime, duration, maxOpacity }
+let particleLoopId = null;
+let particleIntervalId = null;
+
+// Performance Optimization: Centralized requestAnimationFrame loop for all particles
+function updateParticlesLoop() {
+  if (activeParticles.length === 0) {
+    particleLoopId = null;
+    return; // Stop loop to save CPU cycles when no particles are active
+  }
+
+  const now = Date.now();
+  let i = activeParticles.length;
+
+  // Use reverse loop to avoid index shifting when removing elements
+  while (i--) {
+    const state = activeParticles[i];
+    const elapsed = now - state.startTime;
+    const progress = elapsed / state.duration;
+
+    if (progress >= 1) {
+      // End of life
+      if (state.element.parentNode) state.element.parentNode.removeChild(state.element);
+      activeParticles.splice(i, 1);
+      continue;
+    }
+
+    // Opacity Logic: Fade in -> Sustain -> Fade out
+    let currentOpacity = 0;
+    if (progress < 0.1) { // Fast fade in (10%)
+      currentOpacity = (progress / 0.1) * state.maxOpacity;
+    } else if (progress < 0.9) { // Long sustain (80%)
+      currentOpacity = state.maxOpacity;
+    } else { // Fade out (10%)
+      currentOpacity = state.maxOpacity * (1 - (progress - 0.9) / 0.1);
+    }
+
+    // Movement Logic: Rise across ENTIRE screen (100vh + buffer)
+    // Start at -10vh, move up by 120vh to clear top
+    const moveY = -1 * (progress * 120);
+
+    state.element.style.opacity = currentOpacity;
+    state.element.style.transform = `translateY(${moveY}vh)`;
+  }
+
+  particleLoopId = requestAnimationFrame(updateParticlesLoop);
+}
 
 function spawnParticle() {
   if (activeParticles.length >= PARTICLE_CAP) return;
@@ -75,51 +121,37 @@ function spawnParticle() {
   particle.style.transform = 'translateY(0)';
 
   container.appendChild(particle);
-  activeParticles.push(particle);
 
-  // Lifecycle Animation Loop
-  let startTime = Date.now();
+  // Store state instead of direct DOM element reference
+  activeParticles.push({
+    element: particle,
+    startTime: Date.now(),
+    duration: duration,
+    maxOpacity: maxOpacity
+  });
 
-  function update() {
-    const now = Date.now();
-    const elapsed = now - startTime;
-    const progress = elapsed / duration;
-
-    if (progress >= 1) {
-      // End of life
-      if (particle.parentNode) particle.parentNode.removeChild(particle);
-      activeParticles = activeParticles.filter(p => p !== particle);
-      return;
-    }
-
-    // Opacity Logic: Fade in -> Sustain -> Fade out
-    let currentOpacity = 0;
-    if (progress < 0.1) { // Fast fade in (10%)
-      currentOpacity = (progress / 0.1) * maxOpacity;
-    } else if (progress < 0.9) { // Long sustain (80%)
-      currentOpacity = maxOpacity;
-    } else { // Fade out (10%)
-      currentOpacity = maxOpacity * (1 - (progress - 0.9) / 0.1);
-    }
-
-    // Movement Logic: Rise across ENTIRE screen (100vh + buffer)
-    // Start at -10vh, move up by 120vh to clear top
-    const moveY = -1 * (progress * 120);
-
-    particle.style.opacity = currentOpacity;
-    particle.style.transform = `translateY(${moveY}vh)`;
-
-    requestAnimationFrame(update);
+  // Restart loop if it was stopped
+  if (!particleLoopId) {
+    particleLoopId = requestAnimationFrame(updateParticlesLoop);
   }
-
-  requestAnimationFrame(update);
 }
 
 function initParticleSystem() {
   const container = document.getElementById('bgParticles');
   if (container) container.innerHTML = '';
 
-  setInterval(() => {
+  // Reset state to avoid duplicates during re-initialization
+  activeParticles = [];
+  if (particleLoopId) {
+    cancelAnimationFrame(particleLoopId);
+    particleLoopId = null;
+  }
+  if (particleIntervalId) {
+    clearInterval(particleIntervalId);
+    particleIntervalId = null;
+  }
+
+  particleIntervalId = setInterval(() => {
     const tier = getNumericTier();
     // Spawn chance
     let spawnChance = 0.3;
