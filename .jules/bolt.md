@@ -1,0 +1,3 @@
+## 2024-05-24 - [Garbage Collection Overhead from Multiple requestAnimationFrame Loops]
+**Learning:** Animating multiple individual elements (like a particle system) with individual `requestAnimationFrame` loops attached to each node creates an anti-pattern. This causes high garbage collection overhead and potential frame drops in vanilla JS applications, as each animation loop maintains its own separate context and execution queue.
+**Action:** Centralize animations into a single `requestAnimationFrame` loop that iterates over a shared state array (containing DOM references and properties like `startTime`, `duration`, etc.). Stop the loop automatically when the array is empty to conserve CPU cycles, and restart it when new items are spawned.
