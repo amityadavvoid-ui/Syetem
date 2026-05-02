@@ -1,0 +1,3 @@
+## 2026-05-02 - [Particle System Animation Optimization]
+**Learning:** [Vanilla JS Performance Anti-Pattern: Animating multiple elements with individual `requestAnimationFrame` loops per DOM node causes high garbage collection overhead and potential frame drops.]
+**Action:** [Always centralize animations in a single `rAF` loop that iterates over a shared state array. Store state objects (e.g., `{element, startTime, duration, maxOpacity}`) rather than direct DOM elements. Ensure loop IDs are cleared upon re-initialization.]
