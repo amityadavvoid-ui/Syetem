@@ -1,0 +1,3 @@
+## 2024-05-18 - [Centralize requestAnimationFrame]
+**Learning:** Animating multiple elements with individual `requestAnimationFrame` loops per DOM node causes high garbage collection overhead and potential frame drops.
+**Action:** Always centralize animations in a single `rAF` loop that iterates over a shared state array. Track state objects instead of bare DOM elements in the array to handle updates uniformly. Also remember to clear existing animation loops (`cancelAnimationFrame`) and intervals (`clearInterval`) upon initialization/re-initialization. Use a reverse `while(i--)` loop with `splice` for removing elements efficiently without index shifting issues during iteration.
