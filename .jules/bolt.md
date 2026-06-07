@@ -1,0 +1,3 @@
+## 2024-03-24 - [Centralized rAF for Particle Systems]
+**Learning:** Animating multiple DOM elements (e.g., particles) with individual `requestAnimationFrame` loops per element causes high garbage collection overhead and potential frame drops.
+**Action:** Always centralize animations in a single `rAF` loop that iterates over a shared state array. Use reverse `while (i--)` loops to safely modify the array during iteration, and stop the rAF loop when the array is empty to save CPU cycles.
