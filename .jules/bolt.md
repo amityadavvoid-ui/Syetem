@@ -1,0 +1,3 @@
+## 2024-05-24 - [Vanilla JS Particle Animation Performance]
+**Learning:** Animating multiple DOM elements with individual `requestAnimationFrame` loops per node causes high garbage collection overhead and potential frame drops in this vanilla JS environment. Modifying arrays with `.filter()` during iteration also causes memory churn.
+**Action:** Always centralize animations in a single `rAF` loop that iterates over a shared state array containing animation state (not just DOM nodes). Stop the loop when the array is empty to save CPU cycles. Use a reverse `while(i--)` loop for modifying the array in-place without index shifting bugs.
